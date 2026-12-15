@@ -48,6 +48,9 @@ const (
 	KernelSymbol
 	DumpHeader
 	KernelCode
+	// TriageDumpCopy is the copy of the block a triage dump embeds
+	// (TRIAGE_DUMP64.DebuggerDataOffset). Go addition.
+	TriageDumpCopy
 )
 
 func (s MetadataSource) String() string {
@@ -60,6 +63,8 @@ func (s MetadataSource) String() string {
 		return "dump header"
 	case KernelCode:
 		return "kernel getter code"
+	case TriageDumpCopy:
+		return "triage dump copy"
 	}
 	return "unknown"
 }

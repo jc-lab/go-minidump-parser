@@ -8,6 +8,7 @@ import (
 
 	"github.com/jc-lab/go-minidump-parser/arch"
 	"github.com/jc-lab/go-minidump-parser/arch/amd64"
+	"github.com/jc-lab/go-minidump-parser/backend/debuggerdata"
 	"github.com/jc-lab/go-minidump-parser/nt/dmp"
 )
 
@@ -118,5 +119,41 @@ func TestATriageDumpReportCarriesTheBugcheckAndTheCrashingProcessor(t *testing.T
 	}
 	if got := triage.FailureSignature.Bucket; !strings.HasPrefix(got, "bugcheck:00000050") {
 		t.Fatalf("bucket %q", got)
+	}
+}
+
+func TestATriageDumpReportTakesTheDebuggerDataFromItsCopy(t *testing.T) {
+	const kdbgAddress, kernBase = 0xfffff800_0040_1060, 0xfffff800_0000_0000
+	dump := triageDump(0xffff_f000_0000_0f00, make([]byte, 0x100))
+	headerSize := int(unsafe.Sizeof(dmp.Header64{}))
+	h := dmp.Header64{}
+	binary.LittleEndian.PutUint64(dump[unsafe.Offsetof(h.KdDebuggerDataBlock):], kdbgAddress)
+	blob := kdbgBlob(t, kernBase, 0xfffff800_004f_57b0, 0xfffff800_005c_9c40)
+	at := headerSize + 0x2000
+	copy(dump[at:], blob)
+	binary.LittleEndian.PutUint32(dump[headerSize+0x70:], uint32(at))
+	binary.LittleEndian.PutUint32(dump[headerSize+0x74:], uint32(len(blob)))
+
+	report, err := CollectBytes(dump, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := report.DebuggerData
+	if d == nil || d.Source != debuggerdata.TriageDumpCopy || d.Address != kdbgAddress || d.KernBase != kernBase ||
+		d.PsLoadedModuleList != 0xfffff800_004f_57b0 || d.KiProcessorBlock != 0xfffff800_005c_9c40 {
+		t.Fatalf("debugger data %+v", d)
+	}
+	for _, note := range report.Notes {
+		if strings.HasPrefix(note, "debugger data:") {
+			t.Fatalf("note %q", note)
+		}
+	}
+	// KiProcessorBlock is not captured: the header context stays the
+	// bugcheck processor's, with why the PRCBs gave none.
+	if len(report.Notes) == 0 || !strings.Contains(report.Notes[0], "KiProcessorBlock[0]") {
+		t.Fatalf("notes %q", report.Notes)
+	}
+	if report.FaultingThread == nil || report.Threads[*report.FaultingThread].Context == nil {
+		t.Fatalf("faulting thread %v", report.FaultingThread)
 	}
 }

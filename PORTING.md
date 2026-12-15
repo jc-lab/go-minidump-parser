@@ -232,8 +232,11 @@ Deviations:
     the count bounds them.
   - The call stack is `[TopOfStack, TopOfStack+SizeOfCallStack)` (TopOfStack is the
     stack pointer the capture began at); ntoseye maps it below TopOfStack.
-- Go additions: `DmpMem.HeaderDumpType` (with `DumpTypeTriage`) and
-  `DmpInfo.TriageCallStack` (the captured call stack's range).
+- Go additions: `DmpMem.HeaderDumpType` (with `DumpTypeTriage`),
+  `DmpInfo.TriageCallStack` (the captured call stack's range), and
+  `DmpInfo.TriageDebuggerData` (the embedded KDDEBUGGER_DATA64 copy, whole; ntoseye
+  reads only KernBase, OffsetPrcbContext, the sizes and the PRCB offsets from it), and
+  the `debuggerdata.TriageDumpCopy` metadata source.
 
 Not ported from `debugger_data.rs`: `read_counter_from_getter` and its helpers: they
 need the iced-x86 / exarmo disassemblers.
@@ -465,6 +468,15 @@ no image headers, so no CodeView, and the image fetched by that key gives it.
 A triage dump has no PRCB to match the header context against, so ntoseye
 re-seats it on CPU 0; the collector puts it on the processor the triage data
 names (`TriagePrcbInfo.ProcessorNumber`) instead.
+
+`LocateKernelDebuggerData` reads the block at the header's `KdDebuggerDataBlock`,
+as ntoseye's `refresh_debugger_data` does. A triage dump does not capture the kernel
+image's data where it lives (ntoseye then has no debugger data), so it falls back to
+the copy the triage data embeds (`DmpInfo.TriageDebuggerData`), with the same tag,
+size and kernel-base checks; `debugger_data.source` says which was read. With it the
+PRCBs are still unreadable unless the dump captured `KiProcessorBlock`'s array (a
+Windows 10 triage dump does, giving every processor's current thread; Windows 11's
+do not), and the header context is then seated as without it.
 
 A triage dump's captured call stack is also kept whole as `triage_call_stack`: it
 need not start at the faulting processor's stack pointer (a bugcheck with a trap frame

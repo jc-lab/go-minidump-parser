@@ -39,22 +39,52 @@ type KernelDebuggerData struct {
 // LocateKernelDebuggerData finds the dump's KDDEBUGGER_DATA64 through the
 // header's hint, checks its KDBG owner tag (and the kernel base, when the
 // header gives one), and decodes it.
+//
+// A triage dump does not capture the kernel image's data, where the block
+// lives, so there the hint reads nothing; the copy the triage data embeds
+// (dmp.DmpInfo.TriageDebuggerData) is then decoded with the same checks,
+// with Source debuggerdata.TriageDumpCopy. ntoseye stops at the hint and
+// reads only a few fields of the copy.
 func LocateKernelDebuggerData(memory base.MemoryReader, info *dmp.DmpInfo) (*KernelDebuggerData, error) {
-	if info.DebuggerDataBlock == nil {
-		return nil, base.DebugInfo("the dump header names no debugger data block")
-	}
-	candidate := debuggerdata.DebuggerDataCandidate{
-		Address: base.VirtAddr(*info.DebuggerDataBlock),
-		Source:  debuggerdata.DumpHeader,
-	}
 	var expected *base.VirtAddr
 	if info.KernBase != nil {
 		kernBase := base.VirtAddr(*info.KernBase)
 		expected = &kernBase
 	}
+	var reason string
+	if info.DebuggerDataBlock == nil {
+		reason = "the dump header names no debugger data block"
+	} else {
+		address := base.VirtAddr(*info.DebuggerDataBlock)
+		kd, err := decodeDebuggerData(memory, address, debuggerdata.DumpHeader, expected)
+		if err == nil {
+			return kd, nil
+		}
+		reason = err.Error()
+	}
+	if len(info.TriageDebuggerData) == 0 {
+		return nil, base.DebugInfo(reason)
+	}
+	// The copy is served at the address the block has in the kernel, when
+	// the header names it.
+	var address base.VirtAddr
+	if info.DebuggerDataBlock != nil {
+		address = base.VirtAddr(*info.DebuggerDataBlock)
+	}
+	kd, err := decodeDebuggerData(bytesAt{address, info.TriageDebuggerData}, address, debuggerdata.TriageDumpCopy, expected)
+	if err != nil {
+		return nil, base.DebugInfo(fmt.Sprintf("%s; the triage dump's copy: %v", reason, err))
+	}
+	return kd, nil
+}
+
+// decodeDebuggerData checks and decodes the debugger data block at address
+// in memory.
+func decodeDebuggerData(memory base.MemoryReader, address base.VirtAddr, source debuggerdata.MetadataSource, expected *base.VirtAddr) (*KernelDebuggerData, error) {
+	candidate := debuggerdata.DebuggerDataCandidate{Address: address, Source: source}
 	block := debuggerdata.LocateDebuggerDataBlock(memory, []debuggerdata.DebuggerDataCandidate{candidate}, expected)
 	if block == nil {
-		return nil, base.DebugInfo(fmt.Sprintf("no KDBG block at %#x (absent, encoded, or not captured)", *info.DebuggerDataBlock))
+		return nil, base.DebugInfo(fmt.Sprintf("no KDBG block at %#x (absent, encoded, or not captured)", uint64(address)))
 	}
 	size := min(int(block.RemoteSize), kdDebuggerDataSize)
 	raw := make([]byte, kdDebuggerDataSize)
@@ -66,6 +96,20 @@ func LocateKernelDebuggerData(memory base.MemoryReader, info *dmp.DmpInfo) (*Ker
 		return nil, base.DebugInfo("KDDEBUGGER_DATA64 does not decode")
 	}
 	return &KernelDebuggerData{Address: block.Address, Source: block.Source, Data: data, Complete: size == kdDebuggerDataSize}, nil
+}
+
+// bytesAt serves data at address, and nothing else.
+type bytesAt struct {
+	address base.VirtAddr
+	data    []byte
+}
+
+func (m bytesAt) ReadVirtual(address base.VirtAddr, buf []byte) error {
+	if address < m.address || uint64(address-m.address)+uint64(len(buf)) > uint64(len(m.data)) {
+		return base.AddressNotInDump(uint64(address))
+	}
+	copy(buf, m.data[address-m.address:])
+	return nil
 }
 
 // ProcessorContexts are the raw CONTEXT records of a kernel dump's

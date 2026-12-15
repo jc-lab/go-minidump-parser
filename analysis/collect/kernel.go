@@ -2,6 +2,7 @@ package collect
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/jc-lab/go-minidump-parser/analysis/triagereport"
@@ -60,6 +61,7 @@ func CollectKernel(dump *dmp.DmpMem, opts Options) *Report {
 	} else {
 		report.DebuggerData = &DebuggerDataSummary{
 			Address:            uint64(kd.Address),
+			Source:             kd.Source,
 			KernBase:           kd.Data.KernBase,
 			PsLoadedModuleList: kd.Data.PsLoadedModuleList,
 			KiProcessorBlock:   kd.Data.KiProcessorBlock,
@@ -84,14 +86,18 @@ func CollectKernel(dump *dmp.DmpMem, opts Options) *Report {
 	backend := dmp.NewDmpBackend(info)
 	count := backend.ProcessorCount()
 	var kthreads []base.VirtAddr
+	readContexts := false
 	if kd != nil {
 		saved := ReadProcessorContexts(dump, a, &kd.Data, count, info.OffsetPrcbContext)
+		readContexts = slices.ContainsFunc(saved.Contexts, func(c []byte) bool { return c != nil })
 		backend.SetProcessorContexts(saved.Contexts, nil, saved.Warnings)
 		kthreads = CurrentThreads(dump, &kd.Data, count)
-	} else if prcb := info.TriagePrcbInfo; prcb != nil && prcb.ProcessorNumber != 0 && int(prcb.ProcessorNumber) < count && !backend.HeaderContextIsEmpty() {
-		// A triage dump holds no PRCB to match the header context against,
-		// so ntoseye re-seats it on CPU 0; the triage data names the
-		// processor that bugchecked, so it goes there instead.
+	}
+	if prcb := info.TriagePrcbInfo; !readContexts && prcb != nil && prcb.ProcessorNumber != 0 && int(prcb.ProcessorNumber) < count && !backend.HeaderContextIsEmpty() {
+		// A triage dump holds no PRCB to match the header context against
+		// (it does not capture KiProcessorBlock's targets), so ntoseye
+		// re-seats it on CPU 0; the triage data names the processor that
+		// bugchecked, so it goes there instead.
 		contexts := make([][]byte, count)
 		contexts[0] = make([]byte, a.ContextSize())
 		contexts[prcb.ProcessorNumber] = contextRecord(a, info.Context.Bytes())

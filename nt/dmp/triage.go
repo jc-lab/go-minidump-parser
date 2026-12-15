@@ -321,6 +321,7 @@ func ParseTriage(data []byte) (*DmpInfo, []TriageBlock, error) {
 		TriageSignatureValid: triageSignatureValid(data, triageHdr),
 		Context:              context,
 		TriageCallStack:      callStack,
+		TriageDebuggerData:   embeddedDebuggerData(data, triageHdr),
 	}
 	if block := base.ReadU64(data, offKdDebuggerDataBlock); block != 0 {
 		info.DebuggerDataBlock = &block
@@ -504,6 +505,17 @@ type debuggerDataFields struct {
 // parseDebuggerData reads debuggerDataFields from the dump's embedded
 // KDDEBUGGER_DATA64; nil when the dump has no blob, the blob ends before
 // OffsetPrcbContext, or it runs past the end of the file.
+// embeddedDebuggerData is a copy of the KDDEBUGGER_DATA64 blob the triage
+// dump embeds, nil when it has none or it runs past the file.
+func embeddedDebuggerData(data, triageHdr []byte) []byte {
+	offset := uint64(base.ReadU32(triageHdr, triageDebuggerDataOffset))
+	size := uint64(base.ReadU32(triageHdr, triageDebuggerDataSize))
+	if offset == 0 || size == 0 || offset+size > uint64(len(data)) {
+		return nil
+	}
+	return slices.Clone(data[offset : offset+size])
+}
+
 func parseDebuggerData(data, triageHdr []byte) *debuggerDataFields {
 	offset := uint64(base.ReadU32(triageHdr, triageDebuggerDataOffset))
 	size := uint64(base.ReadU32(triageHdr, triageDebuggerDataSize))

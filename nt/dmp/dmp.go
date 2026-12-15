@@ -169,6 +169,13 @@ type DmpInfo struct {
 	// header context's (a bugcheck with a trap frame captures the stack the
 	// fault ran on).
 	TriageCallStack *TriageCallStack
+	// TriageDebuggerData is the copy of KDDEBUGGER_DATA64 a triage dump
+	// embeds (TRIAGE_DUMP64.DebuggerDataOffset/Size), header included;
+	// nil when it has none. Go addition: ntoseye reads only a few fields
+	// of it (KernBase, OffsetPrcbContext, the sizes and PRCB offsets).
+	// The block at DebuggerDataBlock is in the kernel image's data, which
+	// a triage dump does not capture, so this copy is the only one.
+	TriageDebuggerData []byte
 }
 
 // Arch is the dumped machine's architecture, from its header's machine

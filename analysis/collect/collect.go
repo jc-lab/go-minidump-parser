@@ -6,6 +6,7 @@ import (
 
 	"github.com/jc-lab/go-minidump-parser/analysis/triagereport"
 	"github.com/jc-lab/go-minidump-parser/arch"
+	"github.com/jc-lab/go-minidump-parser/backend/debuggerdata"
 	"github.com/jc-lab/go-minidump-parser/base"
 	"github.com/jc-lab/go-minidump-parser/nt/bugchecks"
 	"github.com/jc-lab/go-minidump-parser/nt/dmp"
@@ -151,10 +152,15 @@ type SystemSummary struct {
 
 // DebuggerDataSummary is the located KDDEBUGGER_DATA64.
 type DebuggerDataSummary struct {
-	Address            uint64 `json:"address"`
-	KernBase           uint64 `json:"kern_base"`
-	PsLoadedModuleList uint64 `json:"ps_loaded_module_list"`
-	KiProcessorBlock   uint64 `json:"ki_processor_block"`
+	// Address is where the block is in the kernel.
+	Address uint64 `json:"address"`
+	// Source is where it was read: "dump header" (the block in memory, at
+	// the header's address) or "triage dump copy" (the copy a triage dump
+	// embeds, as it does not capture the block itself).
+	Source             debuggerdata.MetadataSource `json:"source"`
+	KernBase           uint64                      `json:"kern_base"`
+	PsLoadedModuleList uint64                      `json:"ps_loaded_module_list"`
+	KiProcessorBlock   uint64                      `json:"ki_processor_block"`
 	// Complete is false when the block is shorter than this module
 	// decodes (an older Windows).
 	Complete bool `json:"complete"`

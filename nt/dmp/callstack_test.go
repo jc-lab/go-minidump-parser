@@ -23,6 +23,9 @@ func TestTriageCallStackStartsAtTopOfStack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if mem.Info().TriageDebuggerData != nil {
+		t.Fatal("a triage dump without a debugger data copy has none")
+	}
 	if cs := mem.Info().TriageCallStack; cs == nil || *cs != (TriageCallStack{TopOfStack: top, Size: 0x100}) {
 		t.Fatalf("TriageCallStack %+v", cs)
 	}
