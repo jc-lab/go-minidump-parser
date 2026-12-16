@@ -7,9 +7,11 @@ import (
 	"github.com/jc-lab/go-minidump-parser/base"
 )
 
-// Not a port (ntoseye maps the call stack below TopOfStack): a triage dump's
-// call stack starts at TopOfStack, the stack pointer the capture began at.
-func TestTriageCallStackStartsAtTopOfStack(t *testing.T) {
+// A triage dump's call stack starts at TopOfStack, the stack pointer the
+// capture began at, and runs SizeOfCallStack bytes up from it. The reads
+// stand in for the Rust test's block list; the TriageCallStack and
+// TriageDebuggerData checks are Go additions.
+func TestCallStackIsMappedUpFromTopOfStack(t *testing.T) {
 	const top = 0xffffca86_47cc_a678
 	dump := makeTriageDump(nil, nil)
 	callStack := header64Size + 0x1000

@@ -227,13 +227,12 @@ func ParseTriage(data []byte) (*DmpInfo, []TriageBlock, error) {
 	// data blocks receive below). callStackOffset is an absolute file
 	// offset.
 	//
-	// TopOfStack is the stack pointer the capture started at, the stack's
-	// lowest captured address: the call stack is [TopOfStack,
-	// TopOfStack+SizeOfCallStack). Deviation from ntoseye, which maps it
-	// below TopOfStack. Checked against real Windows 10/11 triage dumps:
-	// TopOfStack equals the header context's rsp when the capture started
-	// there, and the frame pointers the call stack holds point into
-	// [TopOfStack, TopOfStack+SizeOfCallStack), never below it.
+	// TopOfStack is the stack pointer the capture started at, the lowest
+	// address it holds: the call stack is [TopOfStack,
+	// TopOfStack+SizeOfCallStack). On Windows 10 and 11 triage dumps
+	// TopOfStack equals the context's rsp when the capture started there,
+	// and the frame pointers the stack holds point into that range, never
+	// below it.
 	var callStack *TriageCallStack
 	if sizeOfCallStack > 0 && callStackOffset > 0 &&
 		topOfStack != 0 && topOfStack+uint64(sizeOfCallStack) > topOfStack &&
@@ -591,11 +590,6 @@ func parsePrcbInfo(data, triageHdr []byte, dd *debuggerDataFields) *TriagePrcbIn
 // ULONG count (padded to 8 bytes), then that many DUMP_UNLOADED_DRIVERS64
 // entries (UNICODE_STRING64 Name, WCHAR DriverName[12], StartAddress,
 // EndAddress).
-//
-// Deviation from ntoseye, whose parse_unloaded_drivers reads the entries
-// from the list's start: there the count is the first entry's name length
-// and every field lands 8 bytes early (names read from the Buffer pointer).
-// Checked against real Windows 10/11 triage dumps.
 func parseUnloadedDrivers(data, triageHdr []byte) []UnloadedDriver {
 	offset := uint64(base.ReadU32(triageHdr, triageUnloadedDriversOffset))
 	if offset == 0 || offset+unloadedDriversHeaderSize > uint64(len(data)) {

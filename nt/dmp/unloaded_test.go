@@ -8,10 +8,9 @@ import (
 	"github.com/jc-lab/go-minidump-parser/base"
 )
 
-// Not a port (ntoseye has no test of parse_unloaded_drivers, and reads the
-// list 8 bytes early): the list as a Windows 11 triage dump holds it, a
-// count padded to 8, then DUMP_UNLOADED_DRIVERS64 entries.
-func TestTriageUnloadedDriversFollowTheirCount(t *testing.T) {
+// The unloaded-driver list as a Windows 11 triage dump holds it: a count
+// padded to 8 bytes, then that many entries.
+func TestUnloadedDriversFollowTheirCount(t *testing.T) {
 	type driver struct {
 		name       string
 		start, end uint64

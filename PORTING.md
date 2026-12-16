@@ -1,7 +1,7 @@
 # Porting notes
 
 This module ports the PDB-independent dump-reading parts of
-[ntoseye](https://github.com/dmaivel/ntoseye) (commit `0139330f`, MIT, see
+[ntoseye](https://github.com/dmaivel/ntoseye) (commit `351fe1ec`, MIT, see
 `NOTICE`) to Go. The ntoseye checkout this was ported from sits at `..`
 relative to this directory.
 
@@ -224,14 +224,6 @@ Deviations:
 - Pending foundation moves: `PageTableLevel`, `PteAttributes`, `PteMarks`, `TableEntry`,
   `MappingPermissions` are duplicated in `arch/amd64` and `arch/arm64`; `RegisterFile`,
   the DTB register names and paging dispatch live in `nt/dmp`.
-- **Two triage-layout fixes** (ntoseye has the same bugs; found on real Windows 10/11
-  triage dumps, see `unloaded_test.go`, `callstack_test.go`):
-  - The unloaded-driver list starts with a ULONG count padded to 8 bytes; ntoseye reads
-    the 0x38-byte entries from the list's start, so names come from the `Buffer`
-    pointer and every field is 8 bytes early. Here the entries follow the count, and
-    the count bounds them.
-  - The call stack is `[TopOfStack, TopOfStack+SizeOfCallStack)` (TopOfStack is the
-    stack pointer the capture began at); ntoseye maps it below TopOfStack.
 - Go additions: `DmpMem.HeaderDumpType` (with `DumpTypeTriage`),
   `DmpInfo.TriageCallStack` (the captured call stack's range), and
   `DmpInfo.TriageDebuggerData` (the embedded KDDEBUGGER_DATA64 copy, whole; ntoseye
