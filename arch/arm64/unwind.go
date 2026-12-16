@@ -911,7 +911,7 @@ func DescribeArm64Unwind(image unwind.UnwindBytes, unwindData uint32, imageBase 
 		if !ok {
 			return nil, false
 		}
-		if x.end+4 > 0xffff_ffff {
+		if int64(x.end)+4 > 0xffff_ffff {
 			return nil, false
 		}
 		described := unwind.NewUnwindHandler(imageBase, rva, uint32(x.end+4), symbol)

@@ -648,7 +648,7 @@ func DescribeUnwindInfo(image unwind.UnwindBytes, rva uint32, imageBase uint64,
 		}
 		handlerRva := base.ReadU32(bytes, 0)
 		dataRva := tailOffset + 4
-		if dataRva < 0 || dataRva > 0xffff_ffff {
+		if dataRva < 0 || int64(dataRva) > 0xffff_ffff {
 			return nil, nil, false
 		}
 		described := unwind.NewUnwindHandler(imageBase, handlerRva, uint32(dataRva), symbol)
